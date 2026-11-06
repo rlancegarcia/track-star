@@ -588,7 +588,7 @@
 
 <script>
 // ============================================================
-// ACCESS GATE — daily phrase: today's weekday name + "power" + "!"
+// ACCESS GATE — daily phrase: today's weekday name + "power" + year + "!"
 // (any casing, spaces optional) — must pass before anything renders
 // ============================================================
 
@@ -596,7 +596,7 @@ const GATE_DAY_NAME = new Date().toLocaleDateString('en-US', { weekday: 'long' }
 const GATE_SESSION_KEY = 'trackstar_gate_' + new Date().toISOString().slice(0, 10);
 
 function gateExpectedPhrase() {
-  return (GATE_DAY_NAME + 'power!').toLowerCase();
+  return (GATE_DAY_NAME + 'power' + new Date().getFullYear() + '!').toLowerCase();
 }
 
 function isValidGatePhrase(input) {
