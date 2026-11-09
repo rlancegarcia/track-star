@@ -248,6 +248,43 @@
   }
   .project-picker li .name { font-weight: 500; font-size: 14px; }
 
+  /* Search input inside Add Entry modal */
+  .picker-search {
+    width: 100%; padding: 8px 10px; font-size: 13px; box-sizing: border-box;
+    border: 1px solid #ddd; border-radius: 6px; margin-bottom: 10px;
+  }
+  .picker-search:focus { outline: none; border-color: #333; }
+
+  /* Global nav search */
+  .nav-search-wrap {
+    position: absolute; left: 32px; top: 50%; transform: translateY(-50%);
+    display: flex; align-items: center;
+  }
+  .nav-search-icon {
+    position: absolute; left: 9px; color: #aaa; font-size: 14px; pointer-events: none; line-height: 1;
+  }
+  .nav-search-input {
+    padding: 6px 10px 6px 28px; font-size: 13px; border: 1px solid #ddd;
+    border-radius: 20px; width: 180px; background: #f7f7f7; color: var(--text-primary);
+    transition: width 0.2s, border-color 0.2s;
+  }
+  .nav-search-input:focus { outline: none; border-color: #999; width: 220px; background: #fff; }
+  .nav-search-dropdown {
+    position: absolute; top: calc(100% + 8px); left: 0; width: 320px;
+    background: white; border: 1px solid #ddd; border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12); z-index: 999; display: none;
+    max-height: 300px; overflow-y: auto;
+  }
+  .nav-search-dropdown.show { display: block; }
+  .nav-search-result {
+    padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #f0f0f0; font-size: 13px;
+  }
+  .nav-search-result:last-child { border-bottom: none; }
+  .nav-search-result:hover { background: #f5f5f5; }
+  .nav-search-result .res-name { font-weight: 500; color: #333; }
+  .nav-search-result .res-week { color: #888; font-size: 11px; margin-top: 2px; }
+  .nav-search-empty { padding: 14px; color: #999; font-size: 13px; text-align: center; }
+
   .unmatched-item {
     display: flex; align-items: center; gap: 12px; padding: 10px 0;
     border-bottom: 1px solid var(--border);
@@ -380,6 +417,7 @@
     /* Nav tabs — smaller text */
     .nav-inner { padding: 0 12px; }
     .nav-inner button { font-size: 11px; padding: 12px 14px; }
+    .nav-search-wrap { display: none; }
 
     /* Week selector — stacked: label on top, buttons below */
     .week-selector {
@@ -482,6 +520,12 @@
 
 <div class="nav">
   <div class="nav-inner">
+    <div class="nav-search-wrap">
+      <span class="nav-search-icon">⌕</span>
+      <input class="nav-search-input" id="navSearchInput" type="text" placeholder="Search weeks…"
+        oninput="onNavSearch()" onblur="hideNavSearch()" autocomplete="off">
+      <div class="nav-search-dropdown" id="navSearchDropdown" onmousedown="event.preventDefault()"></div>
+    </div>
     <button class="active" onclick="showView('weekly')">Weekly View</button>
     <button onclick="showView('dashboard')">Dashboard</button>
     <button onclick="showView('staging')">Staging</button>
@@ -539,6 +583,8 @@
   <div class="modal">
     <h2>Add Entry</h2>
     <p>Pick a project from your master list to add to this week.</p>
+    <input class="picker-search" id="pickerSearch" type="text" placeholder="Search projects…"
+      oninput="filterPickerList()" autocomplete="off">
     <ul class="project-picker" id="projectPickerList"></ul>
     <div style="border-top:1px solid #eee;margin-top:12px;padding-top:12px">
       <p style="margin-bottom:8px;font-weight:600;color:#333">Or create a new project:</p>
@@ -1307,34 +1353,105 @@ function rowDragEnd(e) {
 function prevWeek() { if (currentWeek > 0) { currentWeek--; render(); } }
 function nextWeek() { if (currentWeek < getCurrentWeekIndex()) { currentWeek++; render(); } }
 
+function onNavSearch() {
+  const q = document.getElementById('navSearchInput').value.trim().toLowerCase();
+  const dropdown = document.getElementById('navSearchDropdown');
+  if (!q) { dropdown.classList.remove('show'); return; }
+
+  const master = getMasterList();
+  const results = [];
+  const weeks = dataCache.weeks || {};
+  Object.entries(weeks).forEach(([key, weekData]) => {
+    const idx = parseInt(key.replace('week_', ''));
+    (weekData.entries || []).forEach(entry => {
+      const project = master.find(p => p.id === entry.id);
+      if (project && project.name.toLowerCase().includes(q)) {
+        const ws = getWeekStart(idx);
+        const we = getWeekEnd(idx);
+        results.push({
+          name: project.name, id: project.id,
+          weekIndex: idx,
+          weekLabel: `Week ${idx + 1}: ${formatDate(ws)} – ${formatDate(we)}`,
+          hours: parseFloat(entry.hours) || 0
+        });
+      }
+    });
+  });
+
+  results.sort((a, b) => b.weekIndex - a.weekIndex);
+
+  if (results.length === 0) {
+    dropdown.innerHTML = '<div class="nav-search-empty">No results found</div>';
+  } else {
+    dropdown.innerHTML = results.slice(0, 12).map(r => `
+      <div class="nav-search-result" onclick="navSearchGoTo(${r.weekIndex})">
+        <div class="res-name">${escapeHtml(r.name)}</div>
+        <div class="res-week">${escapeHtml(r.weekLabel)} &middot; ${r.hours}h</div>
+      </div>
+    `).join('');
+  }
+  dropdown.classList.add('show');
+}
+
+function navSearchGoTo(weekIndex) {
+  document.getElementById('navSearchInput').value = '';
+  document.getElementById('navSearchDropdown').classList.remove('show');
+  currentWeek = weekIndex;
+  showView('weekly');
+}
+
+function hideNavSearch() {
+  document.getElementById('navSearchDropdown').classList.remove('show');
+}
+
 // ============================================================
 // ADD ENTRY MODAL (pick from master list)
 // ============================================================
 
-function openAddEntryModal() {
-  const master = getMasterList();
-  const week = getWeekData(currentWeek);
-  const usedIds = new Set(week.entries.map(e => e.id));
-  const available = master.filter(p => !usedIds.has(p.id));
+let _pickerProjects = [];
 
+function renderPickerList(projects) {
   const list = document.getElementById('projectPickerList');
-  if (available.length > 0) {
-    list.innerHTML = available.sort((a, b) => a.name.localeCompare(b.name)).map(p => `
+  if (projects.length > 0) {
+    list.innerHTML = projects.map(p => `
       <li onclick="pickProject('${p.id}')">
         <span class="dot" style="background:${getProjectColor(p.id)}"></span>
         <span class="name">${escapeHtml(p.name)}</span>
       </li>
     `).join('');
   } else {
-    list.innerHTML = '<li style="color:#999;cursor:default">All projects already added this week</li>';
+    list.innerHTML = '<li style="color:#999;cursor:default">No matching projects</li>';
+  }
+}
+
+function filterPickerList() {
+  const q = document.getElementById('pickerSearch').value.trim().toLowerCase();
+  renderPickerList(q ? _pickerProjects.filter(p => p.name.toLowerCase().includes(q)) : _pickerProjects);
+}
+
+function openAddEntryModal() {
+  const master = getMasterList();
+  const week = getWeekData(currentWeek);
+  const usedIds = new Set(week.entries.map(e => e.id));
+  _pickerProjects = master.filter(p => !usedIds.has(p.id)).sort((a, b) => a.name.localeCompare(b.name));
+
+  if (_pickerProjects.length === 0) {
+    document.getElementById('projectPickerList').innerHTML =
+      '<li style="color:#999;cursor:default">All projects already added this week</li>';
+  } else {
+    renderPickerList(_pickerProjects);
   }
 
+  const search = document.getElementById('pickerSearch');
+  search.value = '';
   document.getElementById('newProjectInline').value = '';
   document.getElementById('addEntryModal').classList.add('show');
+  setTimeout(() => search.focus(), 80);
 }
 
 function closeAddEntryModal() {
   document.getElementById('addEntryModal').classList.remove('show');
+  document.getElementById('pickerSearch').value = '';
 }
 
 function pickProject(projectId) {
