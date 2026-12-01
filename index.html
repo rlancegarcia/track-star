@@ -152,8 +152,10 @@
   .week-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
   .chart-container { display: flex; justify-content: center; align-items: center; padding: 10px; }
   .chart-container canvas { max-width: 260px; max-height: 260px; }
-  .treemap-wrap { position: relative; height: 340px; }
+  .treemap-wrap { position: relative; flex: 1; min-height: 0; }
   .treemap-wrap canvas { width: 100% !important; height: 100% !important; }
+  .treemap-others { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #f0f0f0; border-radius: 6px; margin-top: 6px; font-size: 12px; color: #666; font-weight: 500; }
+  .treemap-others-dot { width: 10px; height: 10px; border-radius: 2px; background: #ccc; flex-shrink: 0; }
 
   .custom-legend {
     display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px;
@@ -181,10 +183,10 @@
   .stat-card .stat-value { font-size: 28px; font-weight: 700; color: #111; font-family: 'Space Mono', monospace; }
   .stat-card .stat-label { font-size: 12px; color: var(--text-secondary); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
 
-  .dashboard-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .dashboard-charts { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
   .dashboard-chart { position: relative; }
   .dashboard-chart canvas { width: 100% !important; }
-  #dashBarCard { display: flex; flex-direction: column; overflow: hidden; }
+  .dash-chart-card { height: 380px; display: flex; flex-direction: column; overflow: hidden; }
   #dashBarScroll { position: relative; overflow-y: scroll; scrollbar-width: none; flex: 1; min-height: 0; }
   #dashBarScroll::-webkit-scrollbar { display: none; }
   .dashbar-axis { display: flex; padding-top: 6px; border-top: 0.5px solid #eee; flex-shrink: 0; font-size: 11px; color: #999; }
@@ -1511,14 +1513,18 @@ function renderDashboard(app) {
     </div>
 
     <div class="dashboard-charts">
-      <div class="card">
-        <h2>Time Spent (Total) <span style="font-size:12px;font-weight:400;color:#999">— top 20 projects</span></h2>
-        <div class="treemap-wrap"><canvas id="dashTreemap"></canvas></div>
-      </div>
-      <div class="card" id="dashBarCard">
+      <div class="card dash-chart-card" id="dashBarCard">
         <h2>Weekly hours trend</h2>
         <div id="dashBarScroll"><div class="dashboard-chart" id="dashBarWrap"><canvas id="dashBar"></canvas></div><div class="dashbar-fade" id="dashBarFade"></div></div>
         <div class="dashbar-axis"><div class="dashbar-axis-track" id="dashBarAxisTrack"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span></div></div>
+      </div>
+      <div class="card dash-chart-card">
+        <h2>Time Spent (Total) <span style="font-size:12px;font-weight:400;color:#999">— top 21 projects</span></h2>
+        <div class="treemap-wrap"><canvas id="dashTreemap"></canvas></div>
+        <div id="treemapOthers" class="treemap-others" style="display:none">
+          <span class="treemap-others-dot"></span>
+          <span id="treemapOthersLabel"></span>
+        </div>
       </div>
     </div>
 
@@ -1592,12 +1598,22 @@ function renderDashboardCharts(projectTotals, weeklyTotals, master) {
   }
   consolidated.sort((a, b) => (projectTotals[b.id] || 0) - (projectTotals[a.id] || 0));
 
-  // Top 20 + Others
-  const TOP_N = 20;
+  // Top 21 — Others pinned as a strip below the canvas
+  const TOP_N = 21;
   const topItems = consolidated.slice(0, TOP_N);
   const othersHours = consolidated.slice(TOP_N).reduce((s, p) => s + (projectTotals[p.id] || 0), 0);
   const treeData = topItems.map(p => ({ v: projectTotals[p.id] || 0, l: p.name }));
-  if (othersHours > 0) treeData.push({ v: othersHours, l: 'Others' });
+
+  const othersEl = document.getElementById('treemapOthers');
+  const othersLabelEl = document.getElementById('treemapOthersLabel');
+  if (othersEl) {
+    if (othersHours > 0) {
+      othersEl.style.display = 'flex';
+      if (othersLabelEl) othersLabelEl.textContent = `Others (${consolidated.length - TOP_N} projects): ${othersHours}h`;
+    } else {
+      othersEl.style.display = 'none';
+    }
+  }
 
   const maxV = treeData[0]?.v || 1;
 
@@ -1748,14 +1764,6 @@ function renderDashboardCharts(projectTotals, weeklyTotals, master) {
     }
   });
 
-  // Match bar card height to donut card's natural height
-  requestAnimationFrame(() => {
-    const donutCard = donutCanvas.closest('.card');
-    const barCard = document.getElementById('dashBarCard');
-    if (donutCard && barCard) {
-      barCard.style.height = donutCard.offsetHeight + 'px';
-    }
-  });
 }
 
 // ============================================================
