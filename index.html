@@ -1516,7 +1516,7 @@ function renderDashboard(app) {
       <div class="card dash-chart-card" id="dashBarCard">
         <h2>Weekly hours trend</h2>
         <div id="dashBarScroll"><div class="dashboard-chart" id="dashBarWrap"><canvas id="dashBar"></canvas></div><div class="dashbar-fade" id="dashBarFade"></div></div>
-        <div class="dashbar-axis"><div class="dashbar-axis-track" id="dashBarAxisTrack"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span></div></div>
+        <div class="dashbar-axis"><div class="dashbar-axis-track" id="dashBarAxisTrack"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60</span><span>70</span></div></div>
       </div>
       <div class="card dash-chart-card">
         <h2>Time Spent (Total) <span style="font-size:12px;font-weight:400;color:#999">— top 21 projects</span></h2>
@@ -1533,7 +1533,7 @@ function renderDashboard(app) {
       <table class="time-table">
         <thead><tr><th>Week</th><th>Dates</th><th style="text-align:center">Hours</th><th style="text-align:center">Utilization</th></tr></thead>
         <tbody>
-          ${weeklyTotals.map(w => `
+          ${[...weeklyTotals].reverse().map(w => `
             <tr style="cursor:pointer" onclick="currentWeek=${w.week - 1};showView('weekly')">
               <td style="font-weight:600">Week ${w.week}</td>
               <td>${w.start}</td>
@@ -1643,12 +1643,12 @@ function renderDashboardCharts(projectTotals, weeklyTotals, master) {
               const v = ctx.raw._data?.v ?? ctx.raw.v ?? 0;
               return (v / maxV) > 0.35 ? '#fff' : '#333';
             },
-            font: [{ size: 12, weight: '600' }, { size: 11, weight: '400' }],
+            font: [{ size: 10, weight: '600' }, { size: 10, weight: '400' }],
             formatter(ctx) {
               if (ctx.type !== 'data') return '';
               const name = ctx.raw._data?.l ?? '';
               const hrs = ctx.raw._data?.v ?? 0;
-              const short = name.length > 22 ? name.slice(0, 20) + '…' : name;
+              const short = name.length > 14 ? name.slice(0, 13) + '…' : name;
               return [short, hrs + 'h'];
             }
           }
@@ -1757,7 +1757,7 @@ function renderDashboardCharts(projectTotals, weeklyTotals, master) {
       responsive: true, maintainAspectRatio: false,
       layout: { padding: { top: 4, bottom: 0 } },
       scales: {
-        x: { beginAtZero: true, max: 50, ticks: { display: false }, border: { display: false }, grid: { color: '#eee', drawTicks: false } },
+        x: { beginAtZero: true, max: 70, ticks: { display: false }, border: { display: false }, grid: { color: '#eee', drawTicks: false } },
         y: { display: false, grid: { display: false } }
       },
       plugins: { legend: { display: false }, tooltip: { callbacks: { title: items => items[0].label, label: ctx => `${ctx.parsed.x} hours` } } }
