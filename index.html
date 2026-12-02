@@ -156,6 +156,7 @@
   .treemap-wrap canvas { width: 100% !important; height: 100% !important; }
   .treemap-others { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #f0f0f0; border-radius: 6px; margin-top: 6px; font-size: 12px; color: #666; font-weight: 500; }
   .treemap-others-dot { width: 10px; height: 10px; border-radius: 2px; background: #ccc; flex-shrink: 0; }
+  .treemap-d365 { background: #e8e8e8; color: #555; border-left: 3px solid #aaa; padding-left: 9px; }
 
   .custom-legend {
     display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px;
@@ -1525,6 +1526,10 @@ function renderDashboard(app) {
           <span class="treemap-others-dot"></span>
           <span id="treemapOthersLabel"></span>
         </div>
+        <div id="treemapD365" class="treemap-others treemap-d365" style="display:none">
+          <span class="treemap-others-dot" style="background:#aaa"></span>
+          <span id="treemapD365Label"></span>
+        </div>
       </div>
     </div>
 
@@ -1578,7 +1583,11 @@ function renderDashboardCharts(projectTotals, weeklyTotals, master) {
   const treemapCanvas = document.getElementById('dashTreemap');
   if (dashboardTreemapChart) dashboardTreemapChart.destroy();
 
-  const activePr = master.filter(p => (projectTotals[p.id] || 0) > 0 && p.id !== 'team-comms');
+  // D365 is a separate contract — pull it out before anything else
+  const D365_ID = 'd365-contact-center-project-work';
+  const d365Hours = projectTotals[D365_ID] || 0;
+
+  const activePr = master.filter(p => (projectTotals[p.id] || 0) > 0 && p.id !== 'team-comms' && p.id !== D365_ID);
   activePr.sort((a, b) => (projectTotals[b.id] || 0) - (projectTotals[a.id] || 0));
 
   // Consolidate "Customer Story:" projects into one entry
@@ -1598,7 +1607,7 @@ function renderDashboardCharts(projectTotals, weeklyTotals, master) {
   }
   consolidated.sort((a, b) => (projectTotals[b.id] || 0) - (projectTotals[a.id] || 0));
 
-  // Top 21 — Others pinned as a strip below the canvas
+  // Top 21 — Others and D365 pinned as strips below the canvas
   const TOP_N = 21;
   const topItems = consolidated.slice(0, TOP_N);
   const othersHours = consolidated.slice(TOP_N).reduce((s, p) => s + (projectTotals[p.id] || 0), 0);
@@ -1612,6 +1621,17 @@ function renderDashboardCharts(projectTotals, weeklyTotals, master) {
       if (othersLabelEl) othersLabelEl.textContent = `Others (${consolidated.length - TOP_N} projects): ${othersHours}h`;
     } else {
       othersEl.style.display = 'none';
+    }
+  }
+
+  const d365El = document.getElementById('treemapD365');
+  const d365LabelEl = document.getElementById('treemapD365Label');
+  if (d365El) {
+    if (d365Hours > 0) {
+      d365El.style.display = 'flex';
+      if (d365LabelEl) d365LabelEl.textContent = `D365 Contact Center (separate contract): ${d365Hours}h`;
+    } else {
+      d365El.style.display = 'none';
     }
   }
 
